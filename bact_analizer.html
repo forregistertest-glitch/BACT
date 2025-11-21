@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KUVDL Bacteria Analytics</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            --bg-color: #f0f4f9;
+            --card-bg: #ffffff;
+            --primary-color: #0b57d0;
+            --text-main: #1f1f1f;
+            --text-muted: #444746;
+            --border-radius: 16px;
+            --table-header-bg: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Navbar */
+        .navbar-custom {
+            background-color: var(--card-bg);
+            padding: 0.8rem 1.5rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+            z-index: 100;
+            flex-shrink: 0;
+        }
+        .brand-title {
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* Layout */
+        .main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 12px 16px;
+            gap: 12px;
+            overflow: hidden;
+        }
+
+        /* Stats */
+        .stats-row {
+            display: flex;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .stat-card {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 10px 16px;
+            border: 1px solid #e7e7e7;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.01);
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .stat-icon {
+            width: 36px; height: 36px;
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        /* Filters */
+        .filter-card {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 14px 16px;
+            border: 1px solid #e7e7e7;
+            flex-shrink: 0;
+        }
+        .form-select-custom, .form-control-custom {
+            border-radius: 50px;
+            border: 1px solid #dfe3e7;
+            font-size: 0.85rem;
+            padding: 4px 24px 4px 12px;
+            background-color: #fcfcfc;
+            width: 100%;
+            transition: 0.2s;
+        }
+        .form-select-custom:focus, .form-control-custom:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(11, 87, 208, 0.1);
+        }
+        .filter-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 2px;
+            margin-left: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Special Blue Input for Comment */
+        .input-highlight {
+            border: 2px solid #0b57d0 !important;
+            color: #0b57d0;
+            font-weight: 600;
+            background-color: #f0f7ff;
+        }
+        .input-highlight::placeholder { color: #8db9f9; font-weight: 400; }
+
+        /* Table */
+        .table-wrapper {
+            background: white;
+            border-radius: var(--border-radius);
+            border: 1px solid #e7e7e7;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            overflow: hidden;
+        }
+        .table-toolbar {
+            padding: 8px 16px;
+            border-bottom: 1px solid #e7e7e7;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+            background-color: #fff;
+        }
+        .table-scroll {
+            overflow: auto;
+            flex: 1;
+            width: 100%;
+        }
+
+        table { border-collapse: separate; border-spacing: 0; width: 100%; }
+        th, td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #f0f0f0;
+            white-space: nowrap;
+            font-size: 0.85rem;
+            vertical-align: middle;
+            background-color: white;
+        }
+        thead th {
+            position: sticky; top: 0;
+            background-color: var(--table-header-bg) !important;
+            color: #444746; font-weight: 600;
+            text-transform: uppercase;
+            border-bottom: 2px solid #dee2e6;
+            z-index: 20;
+        }
+
+        /* Sticky Columns */
+        .sticky-col { position: sticky; z-index: 10; border-right: 1px solid #e0e0e0; }
+        thead th.sticky-col { z-index: 30; }
+        .col-check { text-align: center; width: 40px; min-width: 40px; }
+        tr.row-highlight td { background-color: #fff9c4 !important; }
+
+        /* Buttons */
+        .btn-page {
+            border: 1px solid #dee2e6; background: white;
+            padding: 2px 10px; border-radius: 4px; font-size: 0.85rem;
+        }
+        .btn-page:hover:not(:disabled) { background: #f1f3f4; }
+        .btn-page:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Overlays */
+        .overlay-upload {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: #f0f4f9; z-index: 2000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="upload-overlay" class="overlay-upload">
+        <div class="text-center p-5 rounded-5 shadow-sm border bg-white" style="max-width: 500px;">
+            <div class="bg-blue-50 d-inline-flex p-3 rounded-circle mb-3 text-primary">
+                <i data-lucide="upload-cloud" size="48"></i>
+            </div>
+            <h3 class="fw-bold mb-2">Upload Data</h3>
+            <p class="text-muted small mb-4">Select <code>BACT_2025.csv</code> to start.</p>
+            <input type="file" id="csvFileInput" accept=".csv" class="form-control mb-3">
+            <div id="error-msg" class="text-danger small hidden fw-bold"></div>
+        </div>
+    </div>
+
+    <nav class="navbar-custom d-flex justify-content-between align-items-center">
+        <div class="brand-title">
+            <i data-lucide="microscope"></i> KUVDL Bacteria Analytics
+        </div>
+        <button onclick="location.reload()" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i data-lucide="refresh-cw" style="width:14px"></i> New File
+        </button>
+    </nav>
+
+    <div id="dashboard-container" class="main-container hidden">
+        <div class="stats-row">
+            <div class="stat-card">
+                <div class="stat-icon bg-light text-secondary"><i data-lucide="layers"></i></div>
+                <div><div class="text-muted small fw-bold" style="font-size:9px">TOTAL IDs</div><div class="fw-bold fs-6" id="val-total">-</div></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#e8f0fe;color:#0b57d0"><i data-lucide="bug"></i></div>
+                <div><div class="text-muted small fw-bold" style="font-size:9px">POSITIVE</div><div class="fw-bold fs-6 text-primary" id="val-pos">-</div></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fce8e6;color:#c5221f"><i data-lucide="shield-check"></i></div>
+                <div><div class="text-muted small fw-bold" style="font-size:9px">NO GROWTH</div><div class="fw-bold fs-6 text-danger" id="val-neg">-</div></div>
+            </div>
+            <div class="stat-card flex-grow-1">
+                <div class="stat-icon bg-light text-muted"><i data-lucide="paw-print"></i></div>
+                <div class="small text-muted w-100" id="species-text">Loading...</div>
+            </div>
+        </div>
+
+        <div class="filter-card">
+            <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
+                <div class="text-primary fw-bold small d-flex align-items-center gap-2">
+                    <i data-lucide="sliders-horizontal" size="14"></i> CUSTOM FILTERS
+                </div>
+                <button onclick="exportCSV()" class="btn btn-success btn-sm rounded-pill px-4 py-1 fw-bold" style="font-size: 0.8rem;">
+                    <i data-lucide="download" size="14"></i> Export Result to CSV
+                </button>
+            </div>
+            
+            <div class="row g-2">
+                <div class="col-md-3">
+                    <div class="filter-label">1. Sample Info</div>
+                    <select id="f-sample" class="form-select-custom fw-bold text-primary"></select>
+                </div>
+                <div class="col-md-2">
+                    <div class="filter-label">2. Species</div>
+                    <select id="f-species" class="form-select-custom"></select>
+                </div>
+                <div class="col-md-2">
+                    <div class="filter-label">3. Breed</div>
+                    <select id="f-breed" class="form-select-custom"></select>
+                </div>
+                <div class="col-md-2">
+                    <div class="filter-label">4. Dx_1 (Diagnosis)</div>
+                    <select id="f-dx1" class="form-select-custom"></select>
+                </div>
+                <div class="col-md-3">
+                    <div class="filter-label text-primary">Finding Comment (Search)</div>
+                    <input type="text" id="f-comment" class="form-control-custom input-highlight" placeholder="Type to search comment...">
+                </div>
+
+                <div class="col-md-2">
+                    <div class="filter-label">5. Method Name</div>
+                    <select id="f-method" class="form-select-custom"></select>
+                </div>
+                <div class="col-md-2">
+                    <div class="filter-label">6. Method Result</div>
+                    <select id="f-method-res" class="form-select-custom"></select>
+                </div>
+                <div class="col-md-3">
+                    <div class="filter-label">7. Bact Name</div>
+                    <select id="f-bact" class="form-select-custom"></select>
+                </div>
+                <div class="col-md-3">
+                    <div class="filter-label">8. Drug Name (Search All)</div>
+                    <select id="f-drug" class="form-select-custom"></select>
+                </div>
+                <div class="col-md-2">
+                     <div class="filter-label">9. Result Rule (Pattern)</div>
+                     <select id="f-pattern" class="form-select-custom">
+                        <option value="all">All Patterns</option>
+                        <option value="S_ANY">S (Found Susceptible)</option>
+                        <option value="R_ALL">R (Resistant ALL)</option>
+                        <option value="I_ALL">I (Intermediate ALL)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <div class="table-toolbar">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fw-bold text-muted small">Data Table</span>
+                    <span class="text-muted small" id="file-name-display"></span>
+                    <span class="badge bg-secondary rounded-pill ms-2" id="row-count">0 Rows</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button id="btn-prev" class="btn-page" onclick="changePage(-1)" disabled>
+                        <i data-lucide="chevron-left" size="14"></i> Prev
+                    </button>
+                    <span class="small text-muted fw-bold" id="page-info">Page 1</span>
+                    <button id="btn-next" class="btn-page" onclick="changePage(1)" disabled>
+                        Next <i data-lucide="chevron-right" size="14"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="table-scroll" id="table-scroll-area">
+                <table id="data-table">
+                    <thead id="table-head"></thead>
+                    <tbody id="table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let rawData = [];
+        let filteredData = [];
+        let drugColumns = [];
+        let resultColumns = [];
+        let currentFileName = "";
+        let currentPage = 1;
+        const rowsPerPage = 100;
+
+        lucide.createIcons();
+
+        // Upload Handler
+        document.getElementById('csvFileInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if(file) {
+                currentFileName = file.name;
+                Papa.parse(file, {
+                    header: true, skipEmptyLines: true,
+                    complete: function(results) {
+                        if (results.data.length > 0 && !results.data[0].hasOwnProperty('idlab')) {
+                            document.getElementById('error-msg').innerText = "Error: 'idlab' column missing.";
+                            document.getElementById('error-msg').classList.remove('hidden');
+                            return;
+                        }
+                        rawData = results.data;
+                        filteredData = rawData;
+                        identifyColumns(results.meta.fields);
+                        initApp();
+                    }
+                });
+            }
+        });
+
+        function identifyColumns(fields) {
+            drugColumns = fields.filter(f => f.startsWith('drug_name_'));
+            resultColumns = fields.filter(f => f.startsWith('result_name_'));
+        }
+
+        function initApp() {
+            document.getElementById('upload-overlay').classList.add('hidden');
+            document.getElementById('dashboard-container').classList.remove('hidden');
+            document.getElementById('file-name-display').innerText = `(${currentFileName})`;
+            updateStats();
+            initFilters();
+            applyFilters();
+        }
+
+        // Filter Initialization
+        function initFilters() {
+            const getUnique = (key) => [...new Set(rawData.map(r => r[key]).filter(Boolean))].sort();
+            
+            const sCounts = {};
+            rawData.forEach(r => { let s = r.sample_information||'Unknown'; sCounts[s] = (sCounts[s]||0)+1; });
+            fillSelect('f-sample', Object.keys(sCounts).sort(), "All Samples", sCounts);
+
+            fillSelect('f-species', getUnique('species_name'), "All");
+            fillSelect('f-breed', getUnique('breed_name'), "All");
+            fillSelect('f-dx1', getUnique('dx_1'), "All Dx"); // New
+            fillSelect('f-method', getUnique('method_name'), "All Methods");
+            fillSelect('f-method-res', getUnique('method_result_name'), "All Method Results"); // New Full Options
+            fillSelect('f-bact', getUnique('bact_name'), "All");
+
+            const allDrugs = new Set();
+            rawData.forEach(r => drugColumns.forEach(c => allDrugs.add(r[c])));
+            fillSelect('f-drug', [...allDrugs].filter(Boolean).sort(), "All Drugs");
+
+            // Add listeners
+            const inputs = ['f-sample','f-species','f-breed','f-dx1','f-method','f-method-res','f-bact','f-drug','f-pattern','f-comment'];
+            inputs.forEach(id => {
+                const el = document.getElementById(id);
+                el.addEventListener(id === 'f-comment' ? 'input' : 'change', () => {
+                    currentPage = 1;
+                    applyFilters();
+                });
+            });
+        }
+
+        function fillSelect(id, items, placeholder, counts=null) {
+            const sel = document.getElementById(id);
+            sel.innerHTML = `<option value="all">${placeholder}</option>`;
+            items.forEach(val => {
+                const txt = counts ? `${val} (${counts[val]})` : val;
+                const opt = document.createElement('option');
+                opt.value = val; opt.innerText = txt;
+                sel.appendChild(opt);
+            });
+        }
+
+        // Logic
+        function applyFilters() {
+            const f = {
+                sample: document.getElementById('f-sample').value,
+                species: document.getElementById('f-species').value,
+                breed: document.getElementById('f-breed').value,
+                dx1: document.getElementById('f-dx1').value,
+                method: document.getElementById('f-method').value,
+                methodRes: document.getElementById('f-method-res').value,
+                bact: document.getElementById('f-bact').value,
+                drug: document.getElementById('f-drug').value,
+                pattern: document.getElementById('f-pattern').value,
+                comment: document.getElementById('f-comment').value.toLowerCase()
+            };
+
+            filteredData = rawData.filter(row => {
+                if (f.sample !== 'all' && row.sample_information !== f.sample) return false;
+                if (f.species !== 'all' && row.species_name !== f.species) return false;
+                if (f.breed !== 'all' && row.breed_name !== f.breed) return false;
+                if (f.dx1 !== 'all' && row.dx_1 !== f.dx1) return false;
+                if (f.method !== 'all' && row.method_name !== f.method) return false;
+                if (f.methodRes !== 'all' && row.method_result_name !== f.methodRes) return false;
+                if (f.bact !== 'all' && row.bact_name !== f.bact) return false;
+                
+                if (f.comment && !(row.findind_comment || "").toLowerCase().includes(f.comment)) return false;
+
+                if (f.drug !== 'all') {
+                    if (!drugColumns.some(c => row[c] === f.drug)) return false;
+                }
+
+                // Pattern Rule
+                if (f.pattern !== 'all') {
+                    const myResults = resultColumns.map(c => row[c]).filter(v => v && v.trim() !== '');
+                    if (myResults.length === 0) return false;
+                    if (f.pattern === 'S_ANY' && !myResults.some(v => v === 'S')) return false;
+                    if (f.pattern === 'R_ALL' && !myResults.every(v => v === 'R')) return false;
+                    if (f.pattern === 'I_ALL' && !myResults.every(v => v === 'I')) return false;
+                }
+                return true;
+            });
+
+            document.getElementById('row-count').innerText = filteredData.length + " Rows";
+            renderTable();
+        }
+
+        function renderTable() {
+            const thead = document.getElementById('table-head');
+            const tbody = document.getElementById('table-body');
+            thead.innerHTML = ''; tbody.innerHTML = '';
+
+            if (filteredData.length === 0) return;
+
+            const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+            if (currentPage > totalPages) currentPage = 1;
+            const start = (currentPage - 1) * rowsPerPage;
+            const pageData = filteredData.slice(start, start + rowsPerPage);
+
+            document.getElementById('page-info').innerText = `Page ${currentPage} of ${totalPages || 1}`;
+            document.getElementById('btn-prev').disabled = currentPage === 1;
+            document.getElementById('btn-next').disabled = currentPage >= totalPages || totalPages === 0;
+            document.getElementById('table-scroll-area').scrollTop = 0;
+
+            const headers = Object.keys(filteredData[0]);
+            const colWidths = [50, 110, 100, 100, 140, 120]; 
+            let leftOffsets = [0];
+            for(let i=0; i<5; i++) leftOffsets.push(leftOffsets[i] + colWidths[i]);
+
+            // Header
+            const trH = document.createElement('tr');
+            const thCheck = document.createElement('th');
+            thCheck.className = "sticky-col col-check"; thCheck.style.left="0px";
+            thCheck.innerHTML = '<i data-lucide="check-square" size="14"></i>';
+            trH.appendChild(thCheck);
+
+            headers.forEach((h, i) => {
+                const th = document.createElement('th');
+                th.innerText = h;
+                if (i < 5) {
+                    th.classList.add('sticky-col');
+                    th.style.left = leftOffsets[i+1] + 'px';
+                    th.style.minWidth = colWidths[i+1] + 'px';
+                    th.style.maxWidth = colWidths[i+1] + 'px';
+                }
+                trH.appendChild(th);
+            });
+            thead.appendChild(trH);
+            lucide.createIcons();
+
+            // Body
+            const fragment = document.createDocumentFragment();
+            pageData.forEach(row => {
+                const tr = document.createElement('tr');
+                const tdCheck = document.createElement('td');
+                tdCheck.className = "sticky-col col-check"; tdCheck.style.left="0px";
+                tdCheck.innerHTML = `<input type="checkbox" class="form-check-input" onclick="toggleRow(this)">`;
+                tr.appendChild(tdCheck);
+
+                headers.forEach((h, i) => {
+                    const td = document.createElement('td');
+                    td.innerText = row[h] || '';
+                    if (i < 5) {
+                        td.classList.add('sticky-col');
+                        td.style.left = leftOffsets[i+1] + 'px';
+                        td.style.minWidth = colWidths[i+1] + 'px';
+                        td.style.maxWidth = colWidths[i+1] + 'px';
+                    }
+                    if (h.startsWith('result_name')) {
+                        if(row[h]==='S') { td.style.color='green'; td.style.fontWeight='bold'; }
+                        if(row[h]==='R') { td.style.color='#d93025'; td.style.fontWeight='bold'; }
+                        if(row[h]==='I') { td.style.color='#f9ab00'; td.style.fontWeight='bold'; }
+                    }
+                    tr.appendChild(td);
+                });
+                fragment.appendChild(tr);
+            });
+            tbody.appendChild(fragment);
+        }
+
+        function toggleRow(checkbox) {
+            const tr = checkbox.closest('tr');
+            if(checkbox.checked) tr.classList.add('row-highlight');
+            else tr.classList.remove('row-highlight');
+        }
+
+        function changePage(delta) { currentPage += delta; renderTable(); }
+
+        function updateStats() {
+            const uniqueIds = new Set(rawData.map(r => r.idlab)).size;
+            let negRows = 0;
+            rawData.forEach(r => {
+                const mRes = (r.method_result_name||"").toLowerCase();
+                const bName = (r.bact_name||"").toLowerCase();
+                if (mRes.includes('no growth') || bName.includes('no growth')) negRows++;
+            });
+            const sCount = {};
+            rawData.forEach(r => { let s = r.species_name || "Unknown"; sCount[s] = (sCount[s]||0)+1; });
+            const topS = Object.entries(sCount).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`<b>${k}</b> (${v})`).join(' • ');
+
+            document.getElementById('val-total').innerText = uniqueIds.toLocaleString();
+            document.getElementById('val-pos').innerText = (rawData.length - negRows).toLocaleString();
+            document.getElementById('val-neg').innerText = negRows.toLocaleString();
+            document.getElementById('species-text').innerHTML = topS;
+        }
+
+        // Smart Naming Export
+        function exportCSV() {
+            if(filteredData.length === 0) return alert("No data to export");
+            
+            let baseName = currentFileName.replace('.csv', '');
+            let filterSuffix = "";
+            
+            // Check active filters to append to filename
+            const f = {
+                'Species': document.getElementById('f-species').value,
+                'Bact': document.getElementById('f-bact').value,
+                'Drug': document.getElementById('f-drug').value,
+                'Method': document.getElementById('f-method').value,
+                'Result': document.getElementById('f-pattern').value
+            };
+
+            // Build string: _Species-Dog_Bact-Ecoli
+            for (const [key, val] of Object.entries(f)) {
+                if (val !== 'all') {
+                    // Remove special chars for filename safety
+                    let safeVal = val.replace(/[^a-zA-Z0-9ก-๙]/g, ''); 
+                    if(safeVal.length > 15) safeVal = safeVal.substring(0,15); // Truncate if too long
+                    filterSuffix += `_${key}-${safeVal}`;
+                }
+            }
+            
+            if(filterSuffix === "") filterSuffix = "_Export";
+
+            const csv = Papa.unparse(filteredData);
+            const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `${baseName}${filterSuffix}.csv`;
+            link.click();
+        }
+    </script>
+</body>
+</html>
