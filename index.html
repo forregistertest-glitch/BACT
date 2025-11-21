@@ -115,7 +115,6 @@
             text-overflow: ellipsis;
         }
 
-        /* Special Blue Input for Comment */
         .input-highlight {
             border: 2px solid #0b57d0 !important;
             color: #0b57d0;
@@ -166,8 +165,6 @@
             border-bottom: 2px solid #dee2e6;
             z-index: 20;
         }
-
-        /* Sticky Columns */
         .sticky-col { position: sticky; z-index: 10; border-right: 1px solid #e0e0e0; }
         thead th.sticky-col { z-index: 30; }
         .col-check { text-align: center; width: 40px; min-width: 40px; }
@@ -181,7 +178,7 @@
         .btn-page:hover:not(:disabled) { background: #f1f3f4; }
         .btn-page:disabled { opacity: 0.5; cursor: not-allowed; }
 
-        /* Overlays */
+        /* Overlay */
         .overlay-upload {
             position: fixed; top: 0; left: 0; right: 0; bottom: 0;
             background: #f0f4f9; z-index: 2000;
@@ -193,14 +190,35 @@
 <body>
 
     <div id="upload-overlay" class="overlay-upload">
-        <div class="text-center p-5 rounded-5 shadow-sm border bg-white" style="max-width: 500px;">
+        <div class="text-center p-4 rounded-5 shadow-sm border bg-white" style="max-width: 500px;">
             <div class="bg-blue-50 d-inline-flex p-3 rounded-circle mb-3 text-primary">
-                <i data-lucide="upload-cloud" size="48"></i>
+                <i data-lucide="upload-cloud" size="40"></i>
             </div>
-            <h3 class="fw-bold mb-2">Upload Data</h3>
-            <p class="text-muted small mb-4">Select <code>BACT_2025.csv</code> to start.</p>
+            <h4 class="fw-bold mb-2">Upload Data</h4>
+            <p class="text-muted small mb-3">Select <code>BACT_2025.csv</code> from your device.</p>
             <input type="file" id="csvFileInput" accept=".csv" class="form-control mb-3">
-            <div id="error-msg" class="text-danger small hidden fw-bold"></div>
+            
+            <div class="text-center my-3">
+                <div class="d-flex align-items-center">
+                    <hr class="flex-grow-1">
+                    <span class="mx-3 text-muted small fw-bold">OR SELECT FROM FOLDER</span>
+                    <hr class="flex-grow-1">
+                </div>
+                <div class="text-muted" style="font-size: 0.75rem;">สำหรับ Web Server Version</div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <select id="folderFileSelect" class="form-select form-select-custom">
+                    <option value="" disabled selected>-- Select file from folder --</option>
+                    <option value="BACT_2025.csv">BACT_2025.csv</option>
+                    <option value="BACT_2024.csv">BACT_2024.csv</option>
+                </select>
+                <button onclick="loadServerFile()" class="btn btn-primary rounded-pill px-4 fw-bold">
+                    Load
+                </button>
+            </div>
+
+            <div id="error-msg" class="text-danger small hidden mt-3 text-start bg-red-50 p-2 rounded border border-danger"></div>
         </div>
     </div>
 
@@ -330,27 +348,68 @@
 
         lucide.createIcons();
 
-        // Upload Handler
+        // 1. Upload via File Input
         document.getElementById('csvFileInput').addEventListener('change', (e) => {
             const file = e.target.files[0];
             if(file) {
                 currentFileName = file.name;
                 Papa.parse(file, {
                     header: true, skipEmptyLines: true,
-                    complete: function(results) {
-                        if (results.data.length > 0 && !results.data[0].hasOwnProperty('idlab')) {
-                            document.getElementById('error-msg').innerText = "Error: 'idlab' column missing.";
-                            document.getElementById('error-msg').classList.remove('hidden');
-                            return;
-                        }
-                        rawData = results.data;
-                        filteredData = rawData;
-                        identifyColumns(results.meta.fields);
-                        initApp();
-                    }
+                    complete: function(results) { processParsedData(results); }
                 });
             }
         });
+
+        // 2. Load via Folder Select
+        function loadServerFile() {
+            const selectBox = document.getElementById('folderFileSelect');
+            const filename = selectBox.value;
+            
+            if (!filename) {
+                const errBox = document.getElementById('error-msg');
+                errBox.innerHTML = "⚠️ Please select a file from the dropdown first.";
+                errBox.classList.remove('hidden');
+                return;
+            }
+            
+            currentFileName = filename;
+            const errBox = document.getElementById('error-msg');
+            errBox.classList.add('hidden');
+            errBox.innerText = '';
+
+            fetch(filename)
+                .then(response => {
+                    if(!response.ok) throw new Error("File not found (404) or CORS issue.");
+                    return response.text();
+                })
+                .then(csvText => {
+                    Papa.parse(csvText, {
+                        header: true, skipEmptyLines: true,
+                        complete: function(results) { processParsedData(results); }
+                    });
+                })
+                .catch(err => {
+                    errBox.innerHTML = `
+                        <strong>Error loading file: ${err.message}</strong><br>
+                        (Must run on a local server, e.g., VS Code Live Server)<br>
+                        <span class="text-dark">👉 เวอร์ชั่น Direct ให้ใช้การ Upload file ด้านบนแทน</span>
+                    `;
+                    errBox.classList.remove('hidden');
+                });
+        }
+
+        function processParsedData(results) {
+            if (results.data.length > 0 && !results.data[0].hasOwnProperty('idlab')) {
+                const errBox = document.getElementById('error-msg');
+                errBox.innerText = "Error: 'idlab' column missing in the CSV.";
+                errBox.classList.remove('hidden');
+                return;
+            }
+            rawData = results.data;
+            filteredData = rawData;
+            identifyColumns(results.meta.fields);
+            initApp();
+        }
 
         function identifyColumns(fields) {
             drugColumns = fields.filter(f => f.startsWith('drug_name_'));
@@ -366,26 +425,23 @@
             applyFilters();
         }
 
-        // Filter Initialization
         function initFilters() {
             const getUnique = (key) => [...new Set(rawData.map(r => r[key]).filter(Boolean))].sort();
-            
             const sCounts = {};
             rawData.forEach(r => { let s = r.sample_information||'Unknown'; sCounts[s] = (sCounts[s]||0)+1; });
             fillSelect('f-sample', Object.keys(sCounts).sort(), "All Samples", sCounts);
 
             fillSelect('f-species', getUnique('species_name'), "All");
             fillSelect('f-breed', getUnique('breed_name'), "All");
-            fillSelect('f-dx1', getUnique('dx_1'), "All Dx"); // New
+            fillSelect('f-dx1', getUnique('dx_1'), "All Dx");
             fillSelect('f-method', getUnique('method_name'), "All Methods");
-            fillSelect('f-method-res', getUnique('method_result_name'), "All Method Results"); // New Full Options
+            fillSelect('f-method-res', getUnique('method_result_name'), "All Method Results");
             fillSelect('f-bact', getUnique('bact_name'), "All");
 
             const allDrugs = new Set();
             rawData.forEach(r => drugColumns.forEach(c => allDrugs.add(r[c])));
             fillSelect('f-drug', [...allDrugs].filter(Boolean).sort(), "All Drugs");
 
-            // Add listeners
             const inputs = ['f-sample','f-species','f-breed','f-dx1','f-method','f-method-res','f-bact','f-drug','f-pattern','f-comment'];
             inputs.forEach(id => {
                 const el = document.getElementById(id);
@@ -407,7 +463,6 @@
             });
         }
 
-        // Logic
         function applyFilters() {
             const f = {
                 sample: document.getElementById('f-sample').value,
@@ -430,14 +485,9 @@
                 if (f.method !== 'all' && row.method_name !== f.method) return false;
                 if (f.methodRes !== 'all' && row.method_result_name !== f.methodRes) return false;
                 if (f.bact !== 'all' && row.bact_name !== f.bact) return false;
-                
                 if (f.comment && !(row.findind_comment || "").toLowerCase().includes(f.comment)) return false;
+                if (f.drug !== 'all' && !drugColumns.some(c => row[c] === f.drug)) return false;
 
-                if (f.drug !== 'all') {
-                    if (!drugColumns.some(c => row[c] === f.drug)) return false;
-                }
-
-                // Pattern Rule
                 if (f.pattern !== 'all') {
                     const myResults = resultColumns.map(c => row[c]).filter(v => v && v.trim() !== '');
                     if (myResults.length === 0) return false;
@@ -474,7 +524,6 @@
             let leftOffsets = [0];
             for(let i=0; i<5; i++) leftOffsets.push(leftOffsets[i] + colWidths[i]);
 
-            // Header
             const trH = document.createElement('tr');
             const thCheck = document.createElement('th');
             thCheck.className = "sticky-col col-check"; thCheck.style.left="0px";
@@ -495,7 +544,6 @@
             thead.appendChild(trH);
             lucide.createIcons();
 
-            // Body
             const fragment = document.createDocumentFragment();
             pageData.forEach(row => {
                 const tr = document.createElement('tr');
@@ -551,14 +599,12 @@
             document.getElementById('species-text').innerHTML = topS;
         }
 
-        // Smart Naming Export
         function exportCSV() {
             if(filteredData.length === 0) return alert("No data to export");
             
             let baseName = currentFileName.replace('.csv', '');
             let filterSuffix = "";
             
-            // Check active filters to append to filename
             const f = {
                 'Species': document.getElementById('f-species').value,
                 'Bact': document.getElementById('f-bact').value,
@@ -567,12 +613,10 @@
                 'Result': document.getElementById('f-pattern').value
             };
 
-            // Build string: _Species-Dog_Bact-Ecoli
             for (const [key, val] of Object.entries(f)) {
                 if (val !== 'all') {
-                    // Remove special chars for filename safety
                     let safeVal = val.replace(/[^a-zA-Z0-9ก-๙]/g, ''); 
-                    if(safeVal.length > 15) safeVal = safeVal.substring(0,15); // Truncate if too long
+                    if(safeVal.length > 15) safeVal = safeVal.substring(0,15);
                     filterSuffix += `_${key}-${safeVal}`;
                 }
             }
